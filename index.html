@@ -1,0 +1,339 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Financial Forecast Studio</title>
+    <link rel="stylesheet" href="style.css">
+  </head>
+  <body>
+    <header class="topbar">
+      <div>
+        <p class="eyebrow">Forecast Studio</p>
+        <h1>Financial forecasting system</h1>
+      </div>
+      <div class="top-actions">
+        <button id="forecastNavButton" class="nav-button" type="button">Forecast</button>
+        <button id="analyticsNavButton" class="nav-button" type="button">Analysis Center</button>
+        <div class="status-pill" id="rowCount">Waiting</div>
+      </div>
+    </header>
+
+    <main class="app-shell" id="forecastSection">
+      <aside class="control-panel">
+        <section class="panel-block">
+          <h2>Stock</h2>
+          <label for="ticker">Ticker</label>
+          <select id="ticker">
+            <option value="AAPL">AAPL</option>
+            <option value="MSFT">MSFT</option>
+            <option value="TSLA">TSLA</option>
+            <option value="HDFCBANK.NS">HDFCBANK</option>
+            <option value="RELIANCE.NS">RELIANCE</option>
+            <option value="INFY.NS">INFY</option>
+            <option value="TCS.NS">TCS</option>
+            <option value="ICICIBANK.NS">ICICI BANK</option>
+          </select>
+
+          <label for="customTicker">Custom ticker</label>
+          <input id="customTicker" type="text" placeholder="Example: NVDA">
+        </section>
+
+        <section class="panel-block">
+          <h2>Columns</h2>
+          <label for="priceColumn">Forecast price</label>
+          <select id="priceColumn">
+            <option value="Open">Open</option>
+            <option value="Close" selected>Close</option>
+            <option value="High">High</option>
+            <option value="Low">Low</option>
+          </select>
+
+          <label for="period">Data period</label>
+          <select id="period">
+            <option value="6mo">6 months</option>
+            <option value="1y" selected>1 year</option>
+            <option value="2y">2 years</option>
+            <option value="5y">5 years</option>
+          </select>
+        </section>
+
+        <section class="panel-block">
+          <h2>Model</h2>
+          <label for="method">Method</label>
+          <select id="method">
+            <option value="auto">Auto select</option>
+            <option value="exponential_smoothing">Exponential smoothing</option>
+            <option value="moving_average">Moving average</option>
+            <option value="linear_trend">Linear trend</option>
+          </select>
+
+          <label for="horizon">Horizon</label>
+          <input id="horizon" type="number" min="1" max="60" value="12">
+
+          <button id="runButton" class="primary-button" type="button">
+            <span aria-hidden="true">&gt;</span>
+            Run forecast
+          </button>
+        </section>
+
+        <section class="panel-block">
+          <h2>Option price</h2>
+          <label for="optionType">Option type</label>
+          <select id="optionType">
+            <option value="call" selected>Call</option>
+            <option value="put">Put</option>
+          </select>
+
+          <label for="strikePrice">Strike price</label>
+          <input id="strikePrice" type="number" min="0" step="0.01" placeholder="Auto uses spot">
+
+          <label for="expiryDays">Days to expiry</label>
+          <input id="expiryDays" type="number" min="1" max="1095" value="30">
+
+          <label for="riskFreeRate">Risk-free rate (%)</label>
+          <input id="riskFreeRate" type="number" min="0" max="30" step="0.01" value="5">
+
+          <label for="marketOptionPrice">Real option price</label>
+          <input id="marketOptionPrice" type="number" min="0" step="0.01" placeholder="Auto from Yahoo if empty">
+
+          <button id="priceOptionButton" class="secondary-button" type="button">
+            Price option
+          </button>
+        </section>
+      </aside>
+
+      <section class="workspace">
+        <div class="metric-strip">
+          <article>
+            <span>Decision</span>
+            <strong id="decision">--</strong>
+          </article>
+          <article>
+            <span>Model</span>
+            <strong id="model">--</strong>
+          </article>
+          <article>
+            <span>RMSE</span>
+            <strong id="rmse">--</strong>
+          </article>
+          <article>
+            <span>MAPE</span>
+            <strong id="mape">--</strong>
+          </article>
+        </div>
+
+        <section class="chart-panel">
+          <div class="section-head">
+            <div>
+              <p class="eyebrow">Forecast</p>
+              <h2 id="chartTitle">Select a ticker</h2>
+            </div>
+            <button id="downloadButton" class="icon-button" type="button" title="Download forecast CSV" aria-label="Download forecast CSV">↓</button>
+          </div>
+          <div class="chart-frame">
+            <svg id="forecastChart" viewBox="0 0 960 420" role="img" aria-label="History and forecast chart"></svg>
+          </div>
+        </section>
+
+        <section class="details-grid">
+          <div class="table-panel">
+            <div class="section-head">
+              <div>
+                <p class="eyebrow">Output</p>
+                <h2>Forecast values</h2>
+              </div>
+            </div>
+            <div class="table-scroll">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Date</th>
+                    <th>Forecast</th>
+                    <th>Lower</th>
+                    <th>Upper</th>
+                  </tr>
+                </thead>
+                <tbody id="forecastRows"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="table-panel">
+            <div class="section-head">
+              <div>
+                <p class="eyebrow">Models</p>
+                <h2>Signal and comparison</h2>
+              </div>
+            </div>
+            <div class="signal-box">
+              <div><span>SVM</span><strong id="svm">--</strong></div>
+              <div><span>MLP</span><strong id="mlp">--</strong></div>
+              <div><span>MLR</span><strong id="mlr">--</strong></div>
+              <div><span>Regime</span><strong id="regime">--</strong></div>
+            </div>
+            <div class="table-scroll small">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Method</th>
+                    <th>RMSE</th>
+                    <th>MAE</th>
+                    <th>MAPE</th>
+                  </tr>
+                </thead>
+                <tbody id="evaluationRows"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <section class="option-panel">
+          <div class="section-head">
+            <div>
+              <p class="eyebrow">Options</p>
+              <h2>Black-Scholes value vs real option price</h2>
+            </div>
+            <strong id="optionView" class="option-view">Waiting</strong>
+          </div>
+          <div class="table-scroll">
+            <table>
+              <thead>
+                <tr>
+                  <th>Ticker</th>
+                  <th>Type</th>
+                  <th>Spot</th>
+                  <th>Strike</th>
+                  <th>Expiry</th>
+                  <th>Days</th>
+                  <th>Volatility</th>
+                  <th>Black-Scholes</th>
+                  <th>Real Option Price</th>
+                  <th>Source</th>
+                  <th>Difference</th>
+                  <th>Diff %</th>
+                </tr>
+              </thead>
+              <tbody id="optionRows">
+                <tr>
+                  <td colspan="12">Run option pricing to compare theoretical and real prices.</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <section class="analytics-panel" id="analyticsSection">
+          <div class="section-head">
+            <div>
+              <p class="eyebrow">Analysis Center</p>
+              <h2>Website usage and model activity</h2>
+            </div>
+            <div class="analysis-actions">
+              <button id="refreshAnalyticsButton" class="secondary-button compact" type="button">Refresh</button>
+              <a class="secondary-link" href="/api/analytics/export.csv">Export CSV</a>
+            </div>
+          </div>
+
+          <div class="analytics-strip">
+            <article>
+              <span>Total runs</span>
+              <strong id="analyticsTotalRuns">0</strong>
+            </article>
+            <article>
+              <span>Forecasts</span>
+              <strong id="analyticsForecasts">0</strong>
+            </article>
+            <article>
+              <span>Option prices</span>
+              <strong id="analyticsOptions">0</strong>
+            </article>
+            <article>
+              <span>Tickers</span>
+              <strong id="analyticsTickers">0</strong>
+            </article>
+          </div>
+
+          <div class="analysis-grid">
+            <div class="table-panel flat">
+              <div class="section-head">
+                <div>
+                  <p class="eyebrow">Popular</p>
+                  <h2>Top tickers</h2>
+                </div>
+              </div>
+              <div class="table-scroll small">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Ticker</th>
+                      <th>Runs</th>
+                    </tr>
+                  </thead>
+                  <tbody id="topTickerRows">
+                    <tr><td colspan="2">No activity yet.</td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            <div class="table-panel flat">
+              <div class="section-head">
+                <div>
+                  <p class="eyebrow">Signals</p>
+                  <h2>Decision mix</h2>
+                </div>
+              </div>
+              <div class="table-scroll small">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Decision</th>
+                      <th>Runs</th>
+                    </tr>
+                  </thead>
+                  <tbody id="decisionRows">
+                    <tr><td colspan="2">No signals yet.</td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+
+          <div class="table-panel flat">
+            <div class="section-head">
+              <div>
+                <p class="eyebrow">Recent</p>
+                <h2>Latest analysis runs</h2>
+              </div>
+              <strong id="lastRunLabel" class="muted-label">No runs yet</strong>
+            </div>
+            <div class="table-scroll">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Time</th>
+                    <th>Type</th>
+                    <th>Ticker</th>
+                    <th>Decision</th>
+                    <th>Model</th>
+                    <th>RMSE</th>
+                    <th>BS Value</th>
+                    <th>Real Price</th>
+                    <th>Diff %</th>
+                  </tr>
+                </thead>
+                <tbody id="recentAnalysisRows">
+                  <tr><td colspan="9">Run a forecast or option price to start collecting analysis.</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+      </section>
+    </main>
+
+    <div id="toast" class="toast" role="status" aria-live="polite"></div>
+    <script src="script.js"></script>
+  </body>
+</html>
